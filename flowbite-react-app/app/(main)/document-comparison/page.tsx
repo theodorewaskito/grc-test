@@ -91,7 +91,7 @@ export default function DocumentComparisonPage() {
   const bothReady = !!doc1.parseResult && !!doc2.parseResult;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto px-4 py-8 sm:px-6 lg:px-8">
       <h1 className="text-2xl font-bold text-gray-800 dark:text-white mb-8">
         Perbandingan Dokumen
       </h1>
@@ -154,10 +154,10 @@ export default function DocumentComparisonPage() {
         <button
           onClick={handleCompare}
           disabled={!bothReady || isComparing}
-          className={`px-8 py-3 text-sm font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+          className={`cursor-pointer px-8 py-3 text-sm font-semibold rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 ${
             bothReady && !isComparing
               ? "bg-blue-600 text-white hover:bg-blue-700"
-              : "bg-gray-200 text-gray-400 cursor-not-allowed dark:bg-gray-700 dark:text-gray-500"
+              : "cursor-not-allowed bg-gray-200 text-gray-400 dark:bg-gray-700 dark:text-gray-500"
           }`}
         >
           {isComparing ? "Membandingkan..." : "Bandingkan Dokumen"}

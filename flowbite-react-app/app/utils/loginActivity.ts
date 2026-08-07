@@ -138,7 +138,7 @@ export const filterByLoginDate = (
     const d = new Date(date);
     d.setHours(0, 0, 0, 0);
 
-    if (d < cutoff) {
+    if (d <= cutoff) {
       before.push(enriched);
     } else {
       onOrAfter.push(enriched);
@@ -158,4 +158,75 @@ export const formatDate = (date: Date | null | undefined): string => {
     month: "short",
     year: "numeric",
   });
+};
+
+// ─── Period Detection ───────────────────────────────────────────────────────
+
+export interface PeriodInfo {
+  /** Tanggal akhir periode yang terdeteksi */
+  endDate: Date | null;
+  /** String yang cocok (misal "Semester 1 2025") */
+  matchedText: string | null;
+}
+
+/**
+ * Parse judul Excel untuk deteksi periode (Semester 1/2, Biannual, dll).
+ * Contoh input: "Semester 1 2025" atau "Semester 1 - 2025"
+ * Output: { endDate: 30 Juni 2025, matchedText: "Semester 1 2025" }
+ */
+export const parsePeriodFromTitle = (titleRows: string[]): PeriodInfo => {
+  const combined = titleRows.join(" ");
+
+  // Pattern: Semester 1/2 YYYY
+  const semesterMatch = combined.match(/semester\s*(\d+)\s*[-–]?\s*(\d{4})/i);
+  if (semesterMatch) {
+    const semester = parseInt(semesterMatch[1]);
+    const year = parseInt(semesterMatch[2]);
+    if ((semester === 1 || semester === 2) && year >= 2000 && year <= 2100) {
+      // Semester 1 = Jan-Jun, end: 30 Juni
+      // Semester 2 = Jul-Des, end: 31 Desember
+      const endMonth = semester === 1 ? 5 : 11; // 0-indexed (5 = Juni, 11 = Desember)
+      const endDay = semester === 1 ? 30 : 31;
+      return {
+        endDate: new Date(year, endMonth, endDay),
+        matchedText: semesterMatch[0],
+      };
+    }
+  }
+
+  // Pattern: Biannual/Biannually YYYY (sama dengan Semester 1/2)
+  const biannualMatch = combined.match(/biannual(?:ly)?\s*[-–]?\s*(\d{4})/i);
+  if (biannualMatch) {
+    const year = parseInt(biannualMatch[1]);
+    if (year >= 2000 && year <= 2100) {
+      // Asumsi Biannual = 6 bulan pertama, end: 30 Juni
+      return {
+        endDate: new Date(year, 5, 30),
+        matchedText: biannualMatch[0],
+      };
+    }
+  }
+
+  return { endDate: null, matchedText: null };
+};
+
+/**
+ * Hitung tanggal batas berdasarkan periode terdeteksi dan shortcut bulan.
+ * @param periodEndDate Tanggal akhir periode dari judul (misal 30 Juni 2025)
+ * @param monthsBack Berapa bulan ke belakang (1, 3, 6, 12)
+ * @returns Tanggal cutoff dalam format YYYY-MM-DD untuk input date
+ */
+export const getShortcutDate = (
+  periodEndDate: Date | null,
+  monthsBack: number
+): string => {
+  const referenceDate = periodEndDate ?? new Date();
+  const cutoff = new Date(referenceDate);
+  cutoff.setMonth(cutoff.getMonth() - monthsBack);
+
+  // Format ke YYYY-MM-DD untuk input[type="date"]
+  const year = cutoff.getFullYear();
+  const month = String(cutoff.getMonth() + 1).padStart(2, "0");
+  const day = String(cutoff.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 };

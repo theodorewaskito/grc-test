@@ -3,3 +3,12 @@
 @source "../.flowbite-react/class-list.json";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Pastikan semua elemen interaktif menampilkan cursor pointer */
+button:not(:disabled),
+[role="button"]:not(:disabled),
+a[href],
+select,
+label[for] {
+  cursor: pointer;
+}

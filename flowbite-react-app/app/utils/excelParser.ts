@@ -8,6 +8,8 @@ export interface ParseResult {
   headers: string[];
   data: RowData[];
   fileName: string;
+  /** Baris-baris teks sebelum header (metadata/judul dari Excel) */
+  titleRows: string[];
 }
 
 export interface DuplicateInfo<T = RowData> {
@@ -73,6 +75,12 @@ export const parseExcelFile = (
         const headerRow = nonEmptyRows[headerRowIndex] as string[];
         const dataRows = nonEmptyRows.slice(headerRowIndex + 1);
 
+        // Ambil baris sebelum header sebagai metadata/judul
+        const titleRows = nonEmptyRows
+          .slice(0, headerRowIndex)
+          .map((row) => row.filter((c) => String(c).trim() !== "").join(" "))
+          .filter((line) => line.trim() !== "");
+
         // Hanya pakai kolom yang punya nama header
         const validCols = headerRow
           .map((h, i) => ({ name: String(h).trim(), index: i }))
@@ -93,6 +101,7 @@ export const parseExcelFile = (
           headers: cols,
           data: jsonData,
           fileName: file.name,
+          titleRows,
         });
       } catch (error) {
         reject(new Error("Gagal membaca file. Pastikan file tidak rusak."));
