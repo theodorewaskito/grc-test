@@ -3,6 +3,7 @@ import { CompareResult as CompareResultType, RowData } from "@/app/utils/excelPa
 interface CompareResultProps {
   result: CompareResultType;
   headers: string[];
+  identifierField?: string;
 }
 
 function Badge({ count, type }: { count: number; type: "added" | "removed" | "changed" }) {
@@ -70,7 +71,7 @@ function UserTable({
   );
 }
 
-export function CompareResult({ result, headers }: CompareResultProps) {
+export function CompareResult({ result, headers, identifierField = "email" }: CompareResultProps) {
   const { added, removed, roleChanged } = result;
   const hasChanges = added.length > 0 || removed.length > 0 || roleChanged.length > 0;
 
@@ -136,7 +137,7 @@ export function CompareResult({ result, headers }: CompareResultProps) {
               <thead className="bg-gray-100 dark:bg-gray-700">
                 <tr>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Nama</th>
-                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Email</th>
+                  <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider">{identifierField}</th>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Role Lama</th>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Role Baru</th>
                   <th className="px-4 py-2 text-left text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider">Perubahan Lain</th>

@@ -81,12 +81,12 @@ export const parseExcelFile = (
           .map((row) => row.filter((c) => String(c).trim() !== "").join(" "))
           .filter((line) => line.trim() !== "");
 
-        // Hanya pakai kolom yang punya nama header
+        // Hanya pakai kolom yang punya nama header, lowercase untuk konsistensi
         const validCols = headerRow
-          .map((h, i) => ({ name: String(h).trim(), index: i }))
+          .map((h, i) => ({ name: String(h).trim().toLowerCase(), index: i }))
           .filter((c) => c.name !== "");
 
-        // Konversi baris data → array of objects
+        // Konversi baris data → array of objects (key sudah lowercase)
         const jsonData: RowData[] = dataRows.map((row) => {
           const obj: RowData = {};
           validCols.forEach(({ name, index }) => {
@@ -183,17 +183,17 @@ export interface CompareResult {
 }
 
 /**
- * Bandingkan dua dokumen berdasarkan email sebagai identifier unik.
- * @param doc1 Data dokumen lama (sebelumnya)
- * @param doc2 Data dokumen baru (sekarang)
- * @param emailField Nama kolom email, default "email"
- * @param roleField  Nama kolom role,  default "role"
- * @param nameField  Nama kolom name,  default "name"
+ * Bandingkan dua dokumen berdasarkan kolom identifier unik yang dipilih user.
+ * @param doc1            Data dokumen lama (sebelumnya)
+ * @param doc2            Data dokumen baru (sekarang)
+ * @param identifierField Nama kolom yang dijadikan identifier unik (misal: email, nik, username)
+ * @param roleField       Nama kolom role, default "role"
+ * @param nameField       Nama kolom name, default "name"
  */
 export const compareDocuments = (
   doc1: RowData[],
   doc2: RowData[],
-  emailField = "email",
+  identifierField = "email",
   roleField = "role",
   nameField = "name"
 ): CompareResult => {
@@ -202,11 +202,11 @@ export const compareDocuments = (
   const map2 = new Map<string, RowData>();
 
   for (const row of doc1) {
-    const key = String(row[emailField] ?? "").trim().toLowerCase();
+    const key = String(row[identifierField] ?? "").trim().toLowerCase();
     if (key) map1.set(key, row);
   }
   for (const row of doc2) {
-    const key = String(row[emailField] ?? "").trim().toLowerCase();
+    const key = String(row[identifierField] ?? "").trim().toLowerCase();
     if (key) map2.set(key, row);
   }
 
@@ -245,7 +245,7 @@ export const compareDocuments = (
         // Skip email, role, dan field "No" (case-insensitive)
         const fieldLower = field.toLowerCase();
         if (
-          field === emailField ||
+          field === identifierField ||
           field === roleField ||
           fieldLower === "no" ||
           fieldLower === "no."
