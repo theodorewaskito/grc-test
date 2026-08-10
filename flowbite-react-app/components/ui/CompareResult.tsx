@@ -1,4 +1,5 @@
 import { CompareResult as CompareResultType, RowData } from "@/app/utils/excelParser";
+import { FormAnalyzer } from "./FormAnalyzer";
 
 interface CompareResultProps {
   result: CompareResultType;
@@ -185,6 +186,9 @@ export function CompareResult({ result, headers, identifierField = "email" }: Co
           </div>
         </div>
       )}
+
+      {/* Form Analyzer — analisis formulir baru dengan Azure */}
+      <FormAnalyzer />
     </div>
   );
 }

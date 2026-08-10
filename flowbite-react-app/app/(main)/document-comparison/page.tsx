@@ -108,8 +108,8 @@ export default function DocumentComparisonPage() {
   const mergedHeaders = doc1.parseResult?.headers ?? doc2.parseResult?.headers ?? [];
   const bothReady = !!doc1.parseResult && !!doc2.parseResult;
 
-  console.log(doc1.parseResult);
-  console.log(doc2.parseResult);
+  // console.log(doc1.parseResult);
+  // console.log(doc2.parseResult);
   // console.log(mergedHeaders);
   
 

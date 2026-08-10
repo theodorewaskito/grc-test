@@ -4,6 +4,20 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Fallback system fonts karena Google Fonts diblokir */
+:root {
+  --font-geist-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+body {
+  font-family: var(--font-geist-sans);
+}
+
+code, pre {
+  font-family: var(--font-geist-mono);
+}
+
 /* Pastikan semua elemen interaktif menampilkan cursor pointer */
 button:not(:disabled),
 [role="button"]:not(:disabled),
