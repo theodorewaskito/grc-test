@@ -44,9 +44,17 @@ export default function DocumentComparisonPage() {
   const [identifierField, setIdentifierField] = useState<string>("");
 
   const handleFileSelect = async (
-    file: File,
+    fileOrFileList: File | FileList,
     setter: React.Dispatch<React.SetStateAction<DocumentState>>
   ) => {
+    // Handle both File and FileList - for document comparison, we only need the first file
+    const file = fileOrFileList instanceof FileList ? fileOrFileList[0] : fileOrFileList;
+    
+    if (!file) {
+      setter({ ...initialDocumentState, error: "Tidak ada file yang dipilih" });
+      return;
+    }
+
     if (!isValidExcelFile(file)) {
       setter({ ...initialDocumentState, error: "Format tidak didukung. Gunakan .xlsx, .xls, atau .csv" });
       return;
@@ -132,7 +140,7 @@ export default function DocumentComparisonPage() {
               <FileUpload
                 id="upload-doc1"
                 label="Upload Dokumen 1"
-                onFileSelect={(file) => handleFileSelect(file, setDoc1)}
+                onFileSelect={(fileOrFileList) => handleFileSelect(fileOrFileList, setDoc1)}
               />
               {doc1.error && <ErrorBanner message={doc1.error} />}
             </>
@@ -157,7 +165,7 @@ export default function DocumentComparisonPage() {
               <FileUpload
                 id="upload-doc2"
                 label="Upload Dokumen 2"
-                onFileSelect={(file) => handleFileSelect(file, setDoc2)}
+                onFileSelect={(fileOrFileList) => handleFileSelect(fileOrFileList, setDoc2)}
               />
               {doc2.error && <ErrorBanner message={doc2.error} />}
             </>

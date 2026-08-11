@@ -51,31 +51,31 @@ kembalikan dalam bentuk JSON:
 {
     CreatedDate: "",
     Type (berisi jenis permohonan): "",
-    Username (jika tidak ada info keterangan nama orang lain, pakai namanya untuk penambahan, pengurangan atau perubahan data user): "",
+    Username: "",
     UserDivision: "",
     ApplicationName: "",
     PermissionAccess: "",
     StartActivationDate: "",
     EndActivationDate (jika tidak ada tidak perlu diisi): "",
-    AddUser: [
+    AddUser (jika tidak ada nama di keterangan, pakai nama Username): [
       {
-        Name: "",
-        Email: "", 
-        Role: ""
+        Name (kalau tidak ada, tidak perlu diisi): "",
+        Email (kalau tidak ada, tidak perlu diisi): "", 
+        Role (kalau tidak ada, tidak perlu diisi): ""
       }, ...
     ],
-    DeleteUser: [
+    DeleteUser (jika tidak ada nama di keterangan, pakai nama Username): [
       {
-        Name: "",
-        Email: "", 
-        Role: ""
+        Name (kalau tidak ada, tidak perlu diisi): "",
+        Email (kalau tidak ada, tidak perlu diisi): "", 
+        Role (kalau tidak ada, tidak perlu diisi): ""
       }, ...
     ]
     UpdateUser (ini untuk jika ada perubahan nama, email, atau role): [
       {
-        Name: "",
-        Email: "", 
-        Role: ""
+        Name (kalau tidak ada, tidak perlu diisi): "",
+        Email (kalau tidak ada, tidak perlu diisi): "", 
+        Role (kalau tidak ada, tidak perlu diisi): ""
       }, ...
     ]
 }

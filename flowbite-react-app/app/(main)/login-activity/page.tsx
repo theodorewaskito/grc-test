@@ -61,7 +61,15 @@ export default function LoginActivityPage() {
   const [activeTab, setActiveTab]       = useState<"before" | "after">("before");
   const [dateField, setDateField]       = useState<string>("");
 
-  const handleFileSelect = async (file: File) => {
+  const handleFileSelect = async (fileOrFileList: File | FileList) => {
+    // Handle both File and FileList - for login activity, we only need the first file
+    const file = fileOrFileList instanceof FileList ? fileOrFileList[0] : fileOrFileList;
+    
+    if (!file) {
+      setFileError("Tidak ada file yang dipilih");
+      return;
+    }
+
     if (!isValidExcelFile(file)) {
       setFileError("Format tidak didukung. Gunakan .xlsx, .xls, atau .csv");
       return;

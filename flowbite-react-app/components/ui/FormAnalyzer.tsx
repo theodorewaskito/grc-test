@@ -10,6 +10,15 @@ import {
   type ExtractedField,
 } from "@/app/utils/documentIntelligence";
 
+interface ProcessedFile {
+  id: string;
+  name: string;
+  result: AnalyzeFormResult;
+  aiInterpretation: string;
+  isInterpreting: boolean;
+  interpretError: string;
+}
+
 function FieldTable({ fields, emptyMessage }: { fields: ExtractedField[]; emptyMessage: string }) {
   if (fields.length === 0) {
     return (
@@ -54,61 +63,241 @@ function FieldTable({ fields, emptyMessage }: { fields: ExtractedField[]; emptyM
     </div>
   );
 }
-
-export function FormAnalyzer() {
-  const [result, setResult]     = useState<AnalyzeFormResult | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [fileName, setFileName]   = useState("");
+function FileAnalysisCard({ processedFile, onInterpret, onRemove }: {
+  processedFile: ProcessedFile;
+  onInterpret: (id: string) => void;
+  onRemove: (id: string) => void;
+}) {
+  const { result, aiInterpretation, isInterpreting, interpretError } = processedFile;
   const [activeTab, setActiveTab] = useState<"fields" | "kv">("fields");
   
-  // AI Interpretation states
-  const [aiInterpretation, setAiInterpretation] = useState("");
-  const [isInterpreting, setIsInterpreting] = useState(false);
-  const [interpretError, setInterpretError] = useState("");
+  const totalExtracted = result.success
+    ? result.fields.length + result.keyValuePairs.length
+    : 0;
 
-  const handleFileSelect = async (file: File) => {
-    setFileName(file.name);
-    setResult(null);
-    setIsLoading(true);
+  return (
+    <div className="border border-gray-200 rounded-lg dark:border-gray-700 mb-6">
+      {/* File Header */}
+      <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-t-lg border-b border-gray-200 dark:border-gray-700">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <svg className="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <div>
+              <h3 className="font-medium text-gray-800 dark:text-white">{processedFile.name}</h3>
+              {result.success && (
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {totalExtracted} field diekstrak
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            onClick={() => onRemove(processedFile.id)}
+            className="text-red-500 hover:text-red-700 dark:hover:text-red-400 p-1"
+            title="Hapus file"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
 
-    const res = await analyzeForm(file);
+      <div className="p-4">
+        {/* Error Display */}
+        {!result.success && (
+          <div className="p-4 text-sm text-red-800 bg-red-50 rounded-lg dark:bg-red-900/30 dark:text-red-300 mb-4">
+            <strong>Gagal menganalisis:</strong> {result.error}
+          </div>
+        )}
+
+        {/* Success Results */}
+        {result.success && (
+          <>
+            {/* AI Interpretation Section - No Raw JSON */}
+            <div className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-700 rounded-lg border border-blue-200 dark:border-gray-600">
+              <div className="flex items-center justify-between mb-3">
+                <h4 className="text-sm font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+                  <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                  </svg>
+                  Interpretasi AI
+                </h4>
+                <button
+                  onClick={() => onInterpret(processedFile.id)}
+                  disabled={isInterpreting}
+                  className="px-3 py-1 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed rounded transition-colors"
+                >
+                  {isInterpreting ? (
+                    <span className="flex items-center gap-1">
+                      <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                      </svg>
+                      Menganalisis...
+                    </span>
+                  ) : (
+                    "🤖 Interpretasi"
+                  )}
+                </button>
+              </div>
+
+              {interpretError && (
+                <div className="p-3 text-sm text-red-800 bg-red-100 dark:bg-red-900/30 dark:text-red-300 rounded border border-red-200 dark:border-red-800 mb-3">
+                  ❌ {interpretError}
+                </div>
+              )}
+
+              {aiInterpretation && (
+                <div className="p-3 bg-white dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-600">
+                  <div className="prose prose-sm dark:prose-invert max-w-none">
+                    <div className="whitespace-pre-wrap text-gray-700 dark:text-gray-300 text-sm">
+                      {aiInterpretation}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {!aiInterpretation && !interpretError && !isInterpreting && (
+                <p className="text-xs text-gray-600 dark:text-gray-400">
+                  Klik tombol di atas untuk interpretasi AI dari formulir ini.
+                </p>
+              )}
+            </div>
+
+            {totalExtracted === 0 ? (
+              <div className="p-4 text-sm text-gray-500 bg-gray-50 rounded-lg dark:bg-gray-800 dark:text-gray-400">
+                Tidak ada field yang berhasil diekstrak.
+              </div>
+            ) : (
+              <>
+                {/* Tabs */}
+                {result.fields.length > 0 && result.keyValuePairs.length > 0 && (
+                  <div className="flex border-b border-gray-200 dark:border-gray-700 mb-4">
+                    <button
+                      onClick={() => setActiveTab("fields")}
+                      className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                        activeTab === "fields"
+                          ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                          : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                      }`}
+                    >
+                      Structured Fields ({result.fields.length})
+                    </button>
+                    <button
+                      onClick={() => setActiveTab("kv")}
+                      className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+                        activeTab === "kv"
+                          ? "border-blue-600 text-blue-600 dark:text-blue-400"
+                          : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                      }`}
+                    >
+                      Key-Value Pairs ({result.keyValuePairs.length})
+                    </button>
+                  </div>
+                )}
+                {/* Tables */}
+                {(activeTab === "fields" || result.keyValuePairs.length === 0) && (
+                  <FieldTable
+                    fields={result.fields}
+                    emptyMessage="Tidak ada structured fields."
+                  />
+                )}
+                {(activeTab === "kv" || result.fields.length === 0) && (
+                  <FieldTable
+                    fields={result.keyValuePairs}
+                    emptyMessage="Tidak ada key-value pairs."
+                  />
+                )}
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function FormAnalyzer() {
+  const [processedFiles, setProcessedFiles] = useState<ProcessedFile[]>([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingFileName, setProcessingFileName] = useState("");
+
+  const handleFilesSelect = async (files: File[]) => {
+    if (files.length === 0) return;
     
-    // Log ke console untuk debugging
-    console.log("=== Azure Form Recognizer Result ===");
-    console.log("Success:", res.success);
-    if (res.success && res.raw) {
-      console.log("Full Response:", res.raw);
-      console.log("Content:", res.raw.content);
-      if (res.raw.pages) {
-        console.log("Pages:", res.raw.pages.length);
+    setIsProcessing(true);
+    
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      setProcessingFileName(file.name);
+      
+      console.log(`=== Processing file ${i + 1}/${files.length}: ${file.name} ===`);
+      
+      try {
+        const result = await analyzeForm(file);
+        
+        console.log("Azure Document Intelligence Result:", result.success ? "Success" : "Failed");
+        if (result.success && result.raw) {
+          console.log("File processed:", file.name, `(${file.type})`);
+          if (result.raw.pages) {
+            console.log("Pages:", result.raw.pages.length);
+          }
+          if (result.raw.tables) {
+            console.log("Tables:", result.raw.tables.length);
+          }
+        } else {
+          console.error("Error:", result.error);
+        }
+        
+        const processedFile: ProcessedFile = {
+          id: `${Date.now()}_${i}`,
+          name: file.name,
+          result: result,
+          aiInterpretation: "",
+          isInterpreting: false,
+          interpretError: ""
+        };
+        
+        setProcessedFiles(prev => [...prev, processedFile]);
+      } catch (error) {
+        console.error(`Failed to process ${file.name}:`, error);
+        
+        const processedFile: ProcessedFile = {
+          id: `${Date.now()}_${i}`,
+          name: file.name,
+          result: {
+            success: false,
+            error: error instanceof Error ? error.message : "Gagal memproses file",
+            fields: [],
+            keyValuePairs: [],
+            raw: null
+          },
+          aiInterpretation: "",
+          isInterpreting: false,
+          interpretError: ""
+        };
+        
+        setProcessedFiles(prev => [...prev, processedFile]);
       }
-      if (res.raw.tables) {
-        console.log("Tables:", res.raw.tables.length);
-      }
-    } else {
-      console.error("Error:", res.error);
     }
-    console.log("=====================================");
     
-    setResult(res);
-    // Default ke tab yang punya data
-    setActiveTab(res.fields.length > 0 ? "fields" : "kv");
-    setIsLoading(false);
+    setIsProcessing(false);
+    setProcessingFileName("");
   };
 
-  const handleReset = () => {
-    setResult(null);
-    setFileName("");
-    setAiInterpretation("");
-    setInterpretError("");
-  };
+  const handleInterpret = async (fileId: string) => {
+    const file = processedFiles.find(f => f.id === fileId);
+    if (!file?.result.raw) return;
 
-  const handleInterpret = async () => {
-    if (!result?.raw) return;
-
-    setIsInterpreting(true);
-    setInterpretError("");
-    setAiInterpretation("");
+    // Update state: start interpreting
+    setProcessedFiles(prev => prev.map(f => 
+      f.id === fileId 
+        ? { ...f, isInterpreting: true, interpretError: "", aiInterpretation: "" }
+        : f
+    ));
 
     try {
       const response = await fetch("/api/interpret-form", {
@@ -117,7 +306,7 @@ export function FormAnalyzer() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          analyzeResult: result.raw,
+          analyzeResult: file.result.raw,
         }),
       });
 
@@ -151,7 +340,12 @@ export function FormAnalyzer() {
               const parsed = JSON.parse(data);
               if (parsed.content) {
                 accumulated += parsed.content;
-                setAiInterpretation(accumulated);
+                // Update state: append content
+                setProcessedFiles(prev => prev.map(f => 
+                  f.id === fileId 
+                    ? { ...f, aiInterpretation: accumulated }
+                    : f
+                ));
               }
             } catch {
               // Skip invalid JSON
@@ -161,218 +355,101 @@ export function FormAnalyzer() {
       }
     } catch (error) {
       console.error("[AI Interpretation] Error:", error);
-      setInterpretError(
-        error instanceof Error ? error.message : "Gagal menginterpretasi formulir"
-      );
+      setProcessedFiles(prev => prev.map(f => 
+        f.id === fileId 
+          ? { 
+              ...f, 
+              interpretError: error instanceof Error ? error.message : "Gagal menginterpretasi formulir" 
+            }
+          : f
+      ));
     } finally {
-      setIsInterpreting(false);
+      // Update state: stop interpreting
+      setProcessedFiles(prev => prev.map(f => 
+        f.id === fileId 
+          ? { ...f, isInterpreting: false }
+          : f
+      ));
     }
   };
 
-  const totalExtracted = result
-    ? result.fields.length + result.keyValuePairs.length
-    : 0;
+  const handleRemoveFile = (fileId: string) => {
+    setProcessedFiles(prev => prev.filter(f => f.id !== fileId));
+  };
+
+  const handleReset = () => {
+    setProcessedFiles([]);
+  };
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg dark:bg-gray-800 dark:border-gray-700 p-6">;
+    <div className="bg-white border border-gray-200 rounded-lg dark:bg-gray-800 dark:border-gray-700 p-6">
       {/* Header */}
       <div className="mb-5">
-        <h2 className="text-lg font-bold text-gray-800 dark:text-white mb-1">
-          Analisis Formulir Baru
-        </h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Upload formulir (DOC/PDF/gambar) untuk diekstrak datanya menggunakan Azure Document Intelligence.
-          Mendukung format PDF, DOC, JPG, PNG, TIFF.
-        </p>
-      </div>
-
-      {/* Upload area */}
-      {!result && !isLoading && (
-        <FileUpload
-          id="upload-form-analyzer"
-          label="Upload Formulir"
-          onFileSelect={handleFileSelect}
-          accept=".pdf, .doc, .docx, .jpg,.jpeg,.png,.tiff,.bmp"
-        />
-      )}
-
-      {/* File info bar */}
-      {(isLoading || result) && (
-        <div className="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-lg dark:bg-gray-800 dark:border-gray-700 mb-5">
-          <div className="flex items-center gap-3">
-            <svg
-              className="w-7 h-7 text-blue-500 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-              />
-            </svg>
-            <div>
-              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{fileName}</p>
-              {result?.success && (
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {totalExtracted} field diekstrak
-                </p>
-              )}
-            </div>
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-gray-800 dark:text-white mb-1">
+              Analisis Formulir Multi-File
+            </h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Upload beberapa formulir sekaligus (PDF/DOC/gambar). Setiap file dianalisis dan diinterpretasi terpisah.
+            </p>
           </div>
-          {!isLoading && (
+          {processedFiles.length > 0 && (
             <button
               onClick={handleReset}
-              className="cursor-pointer text-sm text-red-500 hover:text-red-700 dark:hover:text-red-400 font-medium"
+              className="px-4 py-2 text-sm font-medium text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/30 rounded-lg transition-colors"
             >
-              Ganti File
+              Reset Semua
             </button>
           )}
         </div>
+      </div>
+
+      {/* Upload area */}
+      {!isProcessing && (
+        <FileUpload
+          id="upload-multi-form-analyzer"
+          label="Upload Formulir (Multi-file)"
+          onFileSelect={(files) => {
+            if (files instanceof File) {
+              handleFilesSelect([files]);
+            } else if (files instanceof FileList) {
+              handleFilesSelect(Array.from(files));
+            }
+          }}
+          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.tiff,.bmp"
+          multiple={true}
+        />
       )}
 
-      {/* Loader */}
-      {isLoading && (
-        <div className="flex flex-col items-center gap-4 py-12">
+      {/* Processing indicator */}
+      {isProcessing && (
+        <div className="flex flex-col items-center gap-4 py-12 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg">
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600" />
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Menganalisis dokumen dengan Azure Document Intelligence...
+            Memproses: {processingFileName}
           </p>
           <p className="text-xs text-gray-400 dark:text-gray-500">
-            Biasanya memakan waktu 5–15 detik
+            Harap tunggu, sedang menganalisis dokumen...
           </p>
         </div>
       )}
 
-      {/* Error */}
-      {result && !result.success && (
-        <div className="p-4 text-sm text-red-800 bg-red-50 rounded-lg dark:bg-red-900/30 dark:text-red-300">
-          <strong>Gagal menganalisis:</strong> {result.error}
-        </div>
-      )}
-
-      {/* Hasil */}
-      {result?.success && (
-        <div>
-          {/* Raw JSON Display */}
-          <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-            <details className="cursor-pointer">
-              <summary className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                📋 Raw JSON Response (klik untuk expand)
-              </summary>
-              <pre className="mt-3 p-3 bg-white dark:bg-gray-900 rounded border border-gray-200 dark:border-gray-600 overflow-x-auto text-xs text-gray-700 dark:text-gray-300 max-h-96 overflow-y-auto">
-                {JSON.stringify(result.raw, null, 2)}
-              </pre>
-            </details>
-          </div>
-
-          {/* AI Interpretation Section */}
-          <div className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-700 rounded-lg border border-blue-200 dark:border-gray-600">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-800 dark:text-white flex items-center gap-2">
-                <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                </svg>
-                Interpretasi AI
-              </h3>
-              <button
-                onClick={handleInterpret}
-                disabled={isInterpreting}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-lg transition-colors"
-              >
-                {isInterpreting ? (
-                  <span className="flex items-center gap-2">
-                    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                    </svg>
-                    Menganalisis...
-                  </span>
-                ) : (
-                  "🤖 Interpretasi dengan AI"
-                )}
-              </button>
-            </div>
-
-            {interpretError && (
-              <div className="p-3 text-sm text-red-800 bg-red-100 dark:bg-red-900/30 dark:text-red-300 rounded border border-red-200 dark:border-red-800">
-                ❌ {interpretError}
-              </div>
-            )}
-
-            {aiInterpretation && (
-              <div className="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-600">
-                <div className="prose prose-sm dark:prose-invert max-w-none">
-                  <div className="whitespace-pre-wrap text-gray-700 dark:text-gray-300">
-                    {aiInterpretation}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {!aiInterpretation && !interpretError && !isInterpreting && (
-              <p className="text-xs text-gray-600 dark:text-gray-400">
-                Klik tombol di atas untuk mendapatkan interpretasi dari Azure OpenAI tentang isi formulir ini.
-              </p>
-            )}
-          </div>
-
-          {totalExtracted === 0 ? (
-            <div className="p-4 text-sm text-gray-500 bg-gray-50 rounded-lg dark:bg-gray-800 dark:text-gray-400">
-              Tidak ada field yang berhasil diekstrak. Pastikan model yang dikonfigurasi sesuai
-              dengan jenis formulir yang diupload.
-            </div>
-          ) : (
-            <>
-              {/* Tabs — hanya tampil jika ada kedua jenis data */}
-              {result.fields.length > 0 && result.keyValuePairs.length > 0 && (
-                <div className="flex border-b border-gray-200 dark:border-gray-700 mb-4">
-                  <button
-                    onClick={() => setActiveTab("fields")}
-                    className={`cursor-pointer px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-                      activeTab === "fields"
-                        ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                        : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400"
-                    }`}
-                  >
-                    Structured Fields
-                    <span className="ml-2 px-1.5 py-0.5 rounded text-xs bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
-                      {result.fields.length}
-                    </span>
-                  </button>
-                  <button
-                    onClick={() => setActiveTab("kv")}
-                    className={`cursor-pointer px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-                      activeTab === "kv"
-                        ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                        : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400"
-                    }`}
-                  >
-                    Key-Value Pairs
-                    <span className="ml-2 px-1.5 py-0.5 rounded text-xs bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                      {result.keyValuePairs.length}
-                    </span>
-                  </button>
-                </div>
-              )}
-
-              {/* Tabel */}
-              {(activeTab === "fields" || result.keyValuePairs.length === 0) && (
-                <FieldTable
-                  fields={result.fields}
-                  emptyMessage="Tidak ada structured fields. Lihat tab Key-Value Pairs."
-                />
-              )}
-              {(activeTab === "kv" || result.fields.length === 0) && (
-                <FieldTable
-                  fields={result.keyValuePairs}
-                  emptyMessage="Tidak ada key-value pairs yang terdeteksi."
-                />
-              )}
-            </>
-          )}
+      {/* Results */}
+      {processedFiles.length > 0 && !isProcessing && (
+        <div className="mt-6">
+          <h3 className="text-md font-semibold text-gray-800 dark:text-white mb-4">
+            Hasil Analisis ({processedFiles.length} file)
+          </h3>
+          
+          {processedFiles.map((processedFile) => (
+            <FileAnalysisCard
+              key={processedFile.id}
+              processedFile={processedFile}
+              onInterpret={handleInterpret}
+              onRemove={handleRemoveFile}
+            />
+          ))}
         </div>
       )}
     </div>

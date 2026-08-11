@@ -5,13 +5,15 @@ import { ChangeEvent, DragEvent, useRef, useState } from "react";
 interface FileUploadProps {
   id: string;
   label: string;
-  onFileSelect: (file: File) => void;
+  onFileSelect: (file: File | FileList) => void;
   accept?: string;
   disabled?: boolean;
+  multiple?: boolean;
 }
 
 // Ekstensi yang diizinkan untuk validasi saat drop
-const ALLOWED_EXTENSIONS = ["xlsx", "xls", "csv"];
+const FORM_EXTENSIONS = ["pdf", "doc", "docx", "jpg", "jpeg", "png", "tiff", "bmp"];
+const EXCEL_EXTENSIONS = ["xlsx", "xls", "csv"];
 
 function getExtension(fileName: string): string {
   return fileName.split(".").pop()?.toLowerCase() ?? "";
@@ -23,16 +25,22 @@ export function FileUpload({
   onFileSelect,
   accept = ".xlsx,.xls,.csv",
   disabled = false,
+  multiple = false,
 }: FileUploadProps) {
   const [isDragOver, setIsDragOver] = useState(false);
   const [dragError, setDragError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
+    const files = e.target.files;
+    if (files) {
       setDragError("");
-      onFileSelect(file);
+      if (multiple) {
+        onFileSelect(files);
+      } else {
+        const file = files[0];
+        if (file) onFileSelect(file);
+      }
     }
   };
 
@@ -64,17 +72,34 @@ export function FileUpload({
 
     if (disabled) return;
 
-    const file = e.dataTransfer.files?.[0];
-    if (!file) return;
+    const files = e.dataTransfer.files;
+    if (!files || files.length === 0) return;
 
-    const ext = getExtension(file.name);
-    if (!ALLOWED_EXTENSIONS.includes(ext)) {
-      setDragError(`Format tidak didukung: .${ext}. Gunakan .xlsx, .xls, atau .csv`);
+    // Determine allowed extensions based on accept prop
+    const allowedExts = accept.includes('pdf') ? FORM_EXTENSIONS : EXCEL_EXTENSIONS;
+    
+    // Validate all files
+    const invalidFiles: string[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const ext = getExtension(file.name);
+      if (!allowedExts.includes(ext)) {
+        invalidFiles.push(`${file.name} (.${ext})`);
+      }
+    }
+
+    if (invalidFiles.length > 0) {
+      const expectedFormats = allowedExts.map(ext => `.${ext}`).join(", ");
+      setDragError(`Format tidak didukung: ${invalidFiles.join(", ")}. Gunakan ${expectedFormats}`);
       return;
     }
 
     setDragError("");
-    onFileSelect(file);
+    if (multiple) {
+      onFileSelect(files);
+    } else {
+      onFileSelect(files[0]);
+    }
   };
 
   const handleClick = () => {
@@ -128,9 +153,10 @@ export function FileUpload({
           </p>
           <p className="mb-2 text-sm text-gray-500 dark:text-gray-400">
             <span className="font-semibold">Click to upload</span> atau drag and drop
+            {multiple && <span className="block text-xs mt-1">Bisa pilih beberapa file sekaligus</span>}
           </p>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            .xlsx, .xls, atau .csv
+            {accept.includes('pdf') ? 'PDF, DOC, DOCX, JPG, PNG, TIFF, BMP' : '.xlsx, .xls, atau .csv'}
           </p>
         </div>
 
@@ -140,6 +166,7 @@ export function FileUpload({
           id={id}
           type="file"
           accept={accept}
+          multiple={multiple}
           className="hidden"
           onChange={handleChange}
           disabled={disabled}
