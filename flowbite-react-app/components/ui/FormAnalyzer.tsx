@@ -60,6 +60,11 @@ export function FormAnalyzer() {
   const [isLoading, setIsLoading] = useState(false);
   const [fileName, setFileName]   = useState("");
   const [activeTab, setActiveTab] = useState<"fields" | "kv">("fields");
+  
+  // AI Interpretation states
+  const [aiInterpretation, setAiInterpretation] = useState("");
+  const [isInterpreting, setIsInterpreting] = useState(false);
+  const [interpretError, setInterpretError] = useState("");
 
   const handleFileSelect = async (file: File) => {
     setFileName(file.name);
@@ -72,8 +77,8 @@ export function FormAnalyzer() {
     console.log("=== Azure Form Recognizer Result ===");
     console.log("Success:", res.success);
     if (res.success && res.raw) {
-      // console.log("Full Response:", res.raw);
-      // console.log("Content:", res.raw.content);
+      console.log("Full Response:", res.raw);
+      console.log("Content:", res.raw.content);
       if (res.raw.pages) {
         console.log("Pages:", res.raw.pages.length);
       }
@@ -94,6 +99,74 @@ export function FormAnalyzer() {
   const handleReset = () => {
     setResult(null);
     setFileName("");
+    setAiInterpretation("");
+    setInterpretError("");
+  };
+
+  const handleInterpret = async () => {
+    if (!result?.raw) return;
+
+    setIsInterpreting(true);
+    setInterpretError("");
+    setAiInterpretation("");
+
+    try {
+      const response = await fetch("/api/interpret-form", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          analyzeResult: result.raw,
+        }),
+      });
+
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.error || "Gagal menginterpretasi formulir");
+      }
+
+      // Read streaming response
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+
+      if (!reader) {
+        throw new Error("Stream tidak tersedia");
+      }
+
+      let accumulated = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split("\n");
+
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            const data = line.slice(6);
+            if (data === "[DONE]") continue;
+
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.content) {
+                accumulated += parsed.content;
+                setAiInterpretation(accumulated);
+              }
+            } catch {
+              // Skip invalid JSON
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error("[AI Interpretation] Error:", error);
+      setInterpretError(
+        error instanceof Error ? error.message : "Gagal menginterpretasi formulir"
+      );
+    } finally {
+      setIsInterpreting(false);
+    }
   };
 
   const totalExtracted = result
@@ -101,15 +174,15 @@ export function FormAnalyzer() {
     : 0;
 
   return (
-    <div className="mt-10 border-t border-gray-200 dark:border-gray-700 pt-8">
+    <div className="bg-white border border-gray-200 rounded-lg dark:bg-gray-800 dark:border-gray-700 p-6">;
       {/* Header */}
       <div className="mb-5">
         <h2 className="text-lg font-bold text-gray-800 dark:text-white mb-1">
           Analisis Formulir Baru
         </h2>
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          Upload formulir (PDF/gambar) untuk diekstrak datanya menggunakan Azure Document Intelligence.
-          Mendukung format PDF, JPG, PNG, TIFF.
+          Upload formulir (DOC/PDF/gambar) untuk diekstrak datanya menggunakan Azure Document Intelligence.
+          Mendukung format PDF, DOC, JPG, PNG, TIFF.
         </p>
       </div>
 
@@ -119,7 +192,7 @@ export function FormAnalyzer() {
           id="upload-form-analyzer"
           label="Upload Formulir"
           onFileSelect={handleFileSelect}
-          accept=".pdf,.jpg,.jpeg,.png,.tiff,.bmp"
+          accept=".pdf, .doc, .docx, .jpg,.jpeg,.png,.tiff,.bmp"
         />
       )}
 
@@ -193,6 +266,57 @@ export function FormAnalyzer() {
                 {JSON.stringify(result.raw, null, 2)}
               </pre>
             </details>
+          </div>
+
+          {/* AI Interpretation Section */}
+          <div className="mb-6 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-700 rounded-lg border border-blue-200 dark:border-gray-600">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+                <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+                Interpretasi AI
+              </h3>
+              <button
+                onClick={handleInterpret}
+                disabled={isInterpreting}
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed rounded-lg transition-colors"
+              >
+                {isInterpreting ? (
+                  <span className="flex items-center gap-2">
+                    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    Menganalisis...
+                  </span>
+                ) : (
+                  "🤖 Interpretasi dengan AI"
+                )}
+              </button>
+            </div>
+
+            {interpretError && (
+              <div className="p-3 text-sm text-red-800 bg-red-100 dark:bg-red-900/30 dark:text-red-300 rounded border border-red-200 dark:border-red-800">
+                ❌ {interpretError}
+              </div>
+            )}
+
+            {aiInterpretation && (
+              <div className="p-4 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-600">
+                <div className="prose prose-sm dark:prose-invert max-w-none">
+                  <div className="whitespace-pre-wrap text-gray-700 dark:text-gray-300">
+                    {aiInterpretation}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {!aiInterpretation && !interpretError && !isInterpreting && (
+              <p className="text-xs text-gray-600 dark:text-gray-400">
+                Klik tombol di atas untuk mendapatkan interpretasi dari Azure OpenAI tentang isi formulir ini.
+              </p>
+            )}
           </div>
 
           {totalExtracted === 0 ? (

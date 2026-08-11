@@ -11,8 +11,11 @@
     "format:check": "prettier . --check"
   },
   "dependencies": {
+    "@azure/ai-projects": "^2.4.0",
+    "@azure/identity": "^4.13.1",
     "flowbite-react": "^0.12.4",
     "next": "^15.4.2",
+    "openai": "^7.4.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "xlsx": "^0.18.5"

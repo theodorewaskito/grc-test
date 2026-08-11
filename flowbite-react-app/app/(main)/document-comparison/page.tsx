@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FileUpload } from "@/components/ui/FileUpload";
 import { DataTable } from "@/components/ui/DataTable";
 import { CompareResult } from "@/components/ui/CompareResult";
+import { FormAnalyzer } from "@/components/ui/FormAnalyzer";
 import {
   parseExcelFile,
   findDuplicates,
@@ -248,6 +249,11 @@ export default function DocumentComparisonPage() {
       {compareResult && !isComparing && (
         <CompareResult result={compareResult} headers={mergedHeaders} identifierField={identifierField} />
       )}
+
+      {/* Form Analyzer — selalu tampil */}
+      <div className="mt-16">
+        <FormAnalyzer />
+      </div>
     </div>
   );
 }
