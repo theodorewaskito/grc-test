@@ -31,18 +31,18 @@ export async function POST(req: NextRequest) {
   // Validate supported file formats (expanded for v4.0)
   const supportedTypes = [
     'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'image/jpeg',
-    'image/jpg', 
-    'image/png',
-    'image/tiff',
-    'image/bmp'
+    // 'application/msword',
+    // 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    // 'image/jpeg',
+    // 'image/jpg', 
+    // 'image/png',
+    // 'image/tiff',
+    // 'image/bmp'
   ];
 
   if (!supportedTypes.includes(file.type)) {
     return NextResponse.json({ 
-      error: `Format file tidak didukung: ${file.type}. Gunakan PDF, DOC, DOCX, JPG, PNG, TIFF, atau BMP.` 
+      error: `Format file tidak didukung: ${file.type}. Gunakan PDF` 
     }, { status: 400 });
   }
 

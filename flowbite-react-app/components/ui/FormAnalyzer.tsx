@@ -19,6 +19,12 @@ interface ProcessedFile {
   interpretError: string;
 }
 
+interface FormAnalyzerProps {
+  processedFiles: ProcessedFile[];
+  setProcessedFiles: React.Dispatch<React.SetStateAction<ProcessedFile[]>>;
+  allInterpretationsComplete: boolean;
+}
+
 function FieldTable({ fields, emptyMessage }: { fields: ExtractedField[]; emptyMessage: string }) {
   if (fields.length === 0) {
     return (
@@ -86,11 +92,11 @@ function FileAnalysisCard({ processedFile, onInterpret, onRemove }: {
             </svg>
             <div>
               <h3 className="font-medium text-gray-800 dark:text-white">{processedFile.name}</h3>
-              {result.success && (
+              {/* {result.success && (
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   {totalExtracted} field diekstrak
                 </p>
-              )}
+              )} */}
             </div>
           </div>
           <button
@@ -167,7 +173,7 @@ function FileAnalysisCard({ processedFile, onInterpret, onRemove }: {
               )}
             </div>
 
-            {totalExtracted === 0 ? (
+            {interpretError ? (
               <div className="p-4 text-sm text-gray-500 bg-gray-50 rounded-lg dark:bg-gray-800 dark:text-gray-400">
                 Tidak ada field yang berhasil diekstrak.
               </div>
@@ -220,10 +226,16 @@ function FileAnalysisCard({ processedFile, onInterpret, onRemove }: {
   );
 }
 
-export function FormAnalyzer() {
-  const [processedFiles, setProcessedFiles] = useState<ProcessedFile[]>([]);
+export function FormAnalyzer({ processedFiles, setProcessedFiles, allInterpretationsComplete }: FormAnalyzerProps) {
+  // Remove internal processedFiles state - now managed externally
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingFileName, setProcessingFileName] = useState("");
+
+  // Calculate progress
+  const totalFiles = processedFiles.length;
+  const completedInterpretations = processedFiles.filter(file => 
+    file.aiInterpretation !== "" || file.interpretError !== ""
+  ).length;
 
   const handleFilesSelect = async (files: File[]) => {
     if (files.length === 0) return;
@@ -234,20 +246,12 @@ export function FormAnalyzer() {
       const file = files[i];
       setProcessingFileName(file.name);
       
-      console.log(`=== Processing file ${i + 1}/${files.length}: ${file.name} ===`);
       
       try {
         const result = await analyzeForm(file);
         
-        console.log("Azure Document Intelligence Result:", result.success ? "Success" : "Failed");
         if (result.success && result.raw) {
-          console.log("File processed:", file.name, `(${file.type})`);
-          if (result.raw.pages) {
-            console.log("Pages:", result.raw.pages.length);
-          }
-          if (result.raw.tables) {
-            console.log("Tables:", result.raw.tables.length);
-          }
+          // File processed successfully
         } else {
           console.error("Error:", result.error);
         }
@@ -383,17 +387,46 @@ export function FormAnalyzer() {
 
   return (
     <div className="bg-white border border-gray-200 rounded-lg dark:bg-gray-800 dark:border-gray-700 p-6">
-      {/* Header */}
+      {/* Enhanced Header with Progress */}
       <div className="mb-5">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-gray-800 dark:text-white mb-1">
-              Analisis Formulir Multi-File
+            <h2 className="text-lg font-bold text-gray-800 dark:text-white mb-1 flex items-center gap-2">
+              <span className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-600 text-white text-sm font-bold">
+                1
+              </span>
+              🎯 Analisis Formulir Multi-File (Prioritas Utama)
             </h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Upload beberapa formulir sekaligus (PDF/DOC/gambar). Setiap file dianalisis dan diinterpretasi terpisah.
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+              Upload dan analisis formulir terlebih dahulu. Perbandingan dokumen akan muncul setelah semua interpretasi AI selesai.
             </p>
+
+            {/* Progress Indicator */}
+            {totalFiles > 0 && (
+              <div className="mt-3">
+                <div className="flex items-center gap-3">
+                  <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Progress: {completedInterpretations}/{totalFiles} interpretasi selesai
+                  </div>
+                  <div className="flex-1 bg-gray-200 rounded-full h-2 dark:bg-gray-700 max-w-xs">
+                    <div 
+                      className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                      style={{ width: `${totalFiles > 0 ? (completedInterpretations / totalFiles) * 100 : 0}%` }}
+                    ></div>
+                  </div>
+                  {allInterpretationsComplete && (
+                    <span className="text-sm bg-green-100 text-green-800 px-2 py-1 rounded dark:bg-green-900/30 dark:text-green-300 flex items-center gap-1">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                      ✅ Selesai
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
+          
           {processedFiles.length > 0 && (
             <button
               onClick={handleReset}
@@ -404,6 +437,25 @@ export function FormAnalyzer() {
           )}
         </div>
       </div>
+
+      {/* Completion Message */}
+      {allInterpretationsComplete && (
+        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg dark:bg-green-900/20 dark:border-green-800">
+          <div className="flex items-center gap-2">
+            <svg className="w-5 h-5 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div className="text-sm">
+              <div className="font-medium text-green-800 dark:text-green-300">
+                🎉 Semua analisis formulir selesai!
+              </div>
+              <div className="text-green-600 dark:text-green-400">
+                Scroll ke bawah untuk melihat fitur perbandingan dokumen Excel yang sekarang tersedia.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Upload area */}
       {!isProcessing && (

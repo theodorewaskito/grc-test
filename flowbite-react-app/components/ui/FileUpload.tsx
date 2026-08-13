@@ -150,13 +150,28 @@ export function FileUpload({
             isDragOver ? "text-blue-600 dark:text-blue-400" : "text-gray-700 dark:text-gray-300"
           }`}>
             {isDragOver ? "Lepaskan file di sini" : label}
+            {multiple && !isDragOver && (
+              <span className="block text-xs mt-1 font-medium text-blue-600 dark:text-blue-400">
+                📁 Mode Multi-File Aktif
+              </span>
+            )}
           </p>
           <p className="mb-2 text-sm text-gray-500 dark:text-gray-400">
             <span className="font-semibold">Click to upload</span> atau drag and drop
-            {multiple && <span className="block text-xs mt-1">Bisa pilih beberapa file sekaligus</span>}
+            {multiple && (
+              <span className="block text-xs mt-1 text-center">
+                <span className="font-medium text-blue-600 dark:text-blue-400">
+                  💡 Tips: Ctrl+Click (Windows) atau Cmd+Click (Mac) untuk pilih beberapa file
+                </span>
+                <br />
+                <span className="text-gray-400">atau drag multiple file langsung ke area ini</span>
+              </span>
+            )}
           </p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            {accept.includes('pdf') ? 'PDF, DOC, DOCX, JPG, PNG, TIFF, BMP' : '.xlsx, .xls, atau .csv'}
+          <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+            {accept.includes('pdf') 
+              ? `PDF, DOC, DOCX, JPG, PNG, TIFF, BMP${multiple ? ' (Multi-file)' : ''}` 
+              : `.xlsx, .xls, atau .csv${multiple ? ' (Multi-file)' : ''}`}
           </p>
         </div>
 

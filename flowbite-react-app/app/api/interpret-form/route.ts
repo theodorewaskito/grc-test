@@ -56,26 +56,29 @@ kembalikan dalam bentuk JSON:
     ApplicationName: "",
     PermissionAccess: "",
     StartActivationDate: "",
-    EndActivationDate (jika tidak ada tidak perlu diisi): "",
-    AddUser (jika tidak ada nama di keterangan, pakai nama Username): [
+    EndActivationDate (jika tidak ada isi string kosong saja): "",
+    AddUser (jika tidak ada nama siapapun di keterangan, pakai nama Username, tetapi jika ada nama untuk penambahan, pengurangan, atau penrubahan data, jangan pakai nama username): [
       {
-        Name (kalau tidak ada, tidak perlu diisi): "",
-        Email (kalau tidak ada, tidak perlu diisi): "", 
-        Role (kalau tidak ada, tidak perlu diisi): ""
+        Name (kalau tidak ada, isi string kosong saja): "",
+        Email (kalau tidak ada, isi string kosong saja): "", 
+        Role (kalau tidak ada, isi string kosong saja): ""
       }, ...
     ],
     DeleteUser (jika tidak ada nama di keterangan, pakai nama Username): [
       {
-        Name (kalau tidak ada, tidak perlu diisi): "",
-        Email (kalau tidak ada, tidak perlu diisi): "", 
-        Role (kalau tidak ada, tidak perlu diisi): ""
+        Name (kalau tidak ada, isi string kosong saja): "",
+        Email (kalau tidak ada, isi string kosong saja): "", 
+        Role (kalau tidak ada, isi string kosong saja): ""
       }, ...
     ]
     UpdateUser (ini untuk jika ada perubahan nama, email, atau role): [
       {
-        Name (kalau tidak ada, tidak perlu diisi): "",
-        Email (kalau tidak ada, tidak perlu diisi): "", 
-        Role (kalau tidak ada, tidak perlu diisi): ""
+        Name (kalau tidak ada, isi string kosong saja): "",
+        NewName (isi nama barunya, kalau tidak ada, isi string kosong saja): "",
+        Email (kalau tidak ada, isi string kosong saja): "", 
+        NewEmail (isi email barunya, kalau tidak ada, isi string kosong saja): "", 
+        Role (kalau tidak ada, isi string kosong saja): ""
+        NewRole (isi role barunya, kalau tidak ada, isi string kosong saja): ""
       }, ...
     ]
 }

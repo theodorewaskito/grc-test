@@ -164,31 +164,84 @@ export const isValidExcelFile = (file: File): boolean => {
 
 // ─── Compare ────────────────────────────────────────────────────────────────
 
+export interface FieldChange {
+  field: string;
+  oldValue: string;
+  newValue: string;
+}
+
 export interface RoleChange {
   email: string;
   name: string;
   oldRole: string;
   newRole: string;
   /** field lain yang juga berubah selain role */
-  otherChanges: { field: string; oldValue: string; newValue: string }[];
+  otherChanges: FieldChange[];
+}
+
+/**
+ * Perubahan data selain role — termasuk perubahan identifier (email/username)
+ * yang terdeteksi lewat pencocokan nama.
+ */
+export interface DataChange {
+  /** Identifier lama (mungkin berubah jika identifierChanged = true) */
+  oldIdentifier: string;
+  /** Identifier baru */
+  newIdentifier: string;
+  /** true jika field identifier itu sendiri yang berubah */
+  identifierChanged: boolean;
+  name: string;
+  changes: FieldChange[];
+  /** Baris lama (doc1) */
+  oldRow: RowData;
+  /** Baris baru (doc2) */
+  newRow: RowData;
 }
 
 export interface CompareResult {
-  /** User ada di doc2 tapi tidak ada di doc1 (berdasarkan email) */
+  /** User ada di doc2 tapi tidak ada di doc1 (berdasarkan identifier) */
   added: RowData[];
-  /** User ada di doc1 tapi tidak ada di doc2 (berdasarkan email) */
+  /** User ada di doc1 tapi tidak ada di doc2 (berdasarkan identifier) */
   removed: RowData[];
-  /** User ada di kedua dokumen tapi role berubah */
+  /** User ada di kedua dokumen dan role berubah */
   roleChanged: RoleChange[];
+  /** User ada di kedua dokumen dan ada field lain yang berubah (selain role), atau identifier berubah */
+  dataChanged: DataChange[];
+}
+
+/** Kolom yang diabaikan saat menghitung perubahan field */
+const SKIP_FIELDS = new Set(["no", "no."]);
+
+function collectFieldChanges(
+  row1: RowData,
+  row2: RowData,
+  skipFields: string[]
+): FieldChange[] {
+  const allFields = new Set([...Object.keys(row1), ...Object.keys(row2)]);
+  const changes: FieldChange[] = [];
+  for (const field of allFields) {
+    if (SKIP_FIELDS.has(field.toLowerCase())) continue;
+    if (skipFields.includes(field)) continue;
+    const v1 = String(row1[field] ?? "").trim();
+    const v2 = String(row2[field] ?? "").trim();
+    if (v1.toLowerCase() !== v2.toLowerCase()) {
+      changes.push({ field, oldValue: v1, newValue: v2 });
+    }
+  }
+  return changes;
 }
 
 /**
  * Bandingkan dua dokumen berdasarkan kolom identifier unik yang dipilih user.
- * @param doc1            Data dokumen lama (sebelumnya)
- * @param doc2            Data dokumen baru (sekarang)
- * @param identifierField Nama kolom yang dijadikan identifier unik (misal: email, nik, username)
- * @param roleField       Nama kolom role, default "role"
- * @param nameField       Nama kolom name, default "name"
+ *
+ * Logika khusus:
+ * - Jika user tampaknya "hilang" dari doc1 dan "muncul" di doc2 dengan nama
+ *   yang sama, itu dianggap perubahan identifier (bukan benar-benar baru/hapus)
+ *   dan dimasukkan ke dataChanged.
+ * - Jika user ada di kedua dokumen (matched by identifier) tapi ada field
+ *   selain role yang berubah, dimasukkan ke dataChanged.
+ * - Perubahan dari nilai berisi ke kosong (atau sebaliknya) tetap dihitung
+ *   sebagai perubahan data, bukan add/remove.
  */
 export const compareDocuments = (
   doc1: RowData[],
@@ -197,7 +250,6 @@ export const compareDocuments = (
   roleField = "role",
   nameField = "name"
 ): CompareResult => {
-  // Buat map email → row untuk masing-masing dokumen
   const map1 = new Map<string, RowData>();
   const map2 = new Map<string, RowData>();
 
@@ -210,65 +262,98 @@ export const compareDocuments = (
     if (key) map2.set(key, row);
   }
 
-  const added: RowData[] = [];
-  const removed: RowData[] = [];
+  const addedRaw: RowData[] = [];
+  const removedRaw: RowData[] = [];
   const roleChanged: RoleChange[] = [];
+  const dataChanged: DataChange[] = [];
 
-  // User baru (ada di doc2, tidak ada di doc1)
-  for (const [email, row] of map2) {
-    if (!map1.has(email)) {
-      added.push(row);
-    }
-  }
-
-  // User hilang (ada di doc1, tidak ada di doc2)
-  for (const [email, row] of map1) {
-    if (!map2.has(email)) {
-      removed.push(row);
-    }
-  }
-
-  // User ada di kedua — cek perubahan role (dan field lain)
-  for (const [email, row1] of map1) {
-    const row2 = map2.get(email);
+  // ── Pass 1: identifier-matched users ──────────────────────────────────────
+  for (const [id, row1] of map1) {
+    const row2 = map2.get(id);
     if (!row2) continue;
 
     const oldRole = String(row1[roleField] ?? "").trim();
     const newRole = String(row2[roleField] ?? "").trim();
+    const roleChangedFlag = oldRole.toLowerCase() !== newRole.toLowerCase();
 
-    if (oldRole.toLowerCase() !== newRole.toLowerCase()) {
-      // Kumpulkan field lain yang juga berubah (selain email, role, dan No)
-      const allFields = new Set([...Object.keys(row1), ...Object.keys(row2)]);
-      const otherChanges: RoleChange["otherChanges"] = [];
+    // Collect all non-identifier, non-role changes
+    const otherChanges = collectFieldChanges(row1, row2, [identifierField, roleField]);
 
-      for (const field of allFields) {
-        // Skip email, role, dan field "No" (case-insensitive)
-        const fieldLower = field.toLowerCase();
-        if (
-          field === identifierField ||
-          field === roleField ||
-          fieldLower === "no" ||
-          fieldLower === "no."
-        ) {
-          continue;
-        }
-
-        const v1 = String(row1[field] ?? "").trim();
-        const v2 = String(row2[field] ?? "").trim();
-        if (v1.toLowerCase() !== v2.toLowerCase()) {
-          otherChanges.push({ field, oldValue: v1, newValue: v2 });
-        }
-      }
-
+    if (roleChangedFlag) {
       roleChanged.push({
-        email,
+        email: id,
         name: String(row2[nameField] ?? row1[nameField] ?? "").trim(),
         oldRole,
         newRole,
         otherChanges,
       });
+    } else if (otherChanges.length > 0) {
+      // Role sama tapi ada field lain yang berubah
+      dataChanged.push({
+        oldIdentifier: id,
+        newIdentifier: id,
+        identifierChanged: false,
+        name: String(row2[nameField] ?? row1[nameField] ?? "").trim(),
+        changes: otherChanges,
+        oldRow: row1,
+        newRow: row2,
+      });
     }
   }
 
-  return { added, removed, roleChanged };
+  // ── Pass 2: apparent add/remove ────────────────────────────────────────────
+  for (const [id, row] of map2) {
+    if (!map1.has(id)) addedRaw.push(row);
+  }
+  for (const [id, row] of map1) {
+    if (!map2.has(id)) removedRaw.push(row);
+  }
+
+  // ── Pass 3: reconcile identifier renames via name matching ─────────────────
+  // If a row in removedRaw and a row in addedRaw share the same name,
+  // treat it as a DataChange (identifier was updated) instead of add+remove.
+  const reconciledAddedKeys = new Set<string>();
+  const reconciledRemovedKeys = new Set<string>();
+
+  for (const removedRow of removedRaw) {
+    const removedName = String(removedRow[nameField] ?? "").trim().toLowerCase();
+    if (!removedName) continue;
+
+    const matchingAdded = addedRaw.find(
+      (r) =>
+        String(r[nameField] ?? "").trim().toLowerCase() === removedName &&
+        !reconciledAddedKeys.has(String(r[identifierField] ?? "").trim().toLowerCase())
+    );
+
+    if (matchingAdded) {
+      const oldId = String(removedRow[identifierField] ?? "").trim().toLowerCase();
+      const newId = String(matchingAdded[identifierField] ?? "").trim().toLowerCase();
+
+      reconciledRemovedKeys.add(oldId);
+      reconciledAddedKeys.add(newId);
+
+      // Collect all changed fields (including the identifier itself)
+      const allChanges = collectFieldChanges(removedRow, matchingAdded, []);
+
+      dataChanged.push({
+        oldIdentifier: oldId,
+        newIdentifier: newId,
+        identifierChanged: oldId !== newId,
+        name: String(matchingAdded[nameField] ?? removedRow[nameField] ?? "").trim(),
+        changes: allChanges,
+        oldRow: removedRow,
+        newRow: matchingAdded,
+      });
+    }
+  }
+
+  // Final add/remove — exclude reconciled pairs
+  const added = addedRaw.filter(
+    (r) => !reconciledAddedKeys.has(String(r[identifierField] ?? "").trim().toLowerCase())
+  );
+  const removed = removedRaw.filter(
+    (r) => !reconciledRemovedKeys.has(String(r[identifierField] ?? "").trim().toLowerCase())
+  );
+
+  return { added, removed, roleChanged, dataChanged };
 };
